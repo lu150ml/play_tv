@@ -89,3 +89,13 @@ select {
       linear-gradient(160deg, rgba(214, 168, 75, 0.14), transparent 52%), #1a1916;
   }
 }
+
+/* Tela cheia do player: ocupa o monitor inteiro, sem cantos arredondados nem borda. */
+section:fullscreen {
+  border-radius: 0;
+  border: 0;
+  width: 100vw;
+  height: 100vh;
+  aspect-ratio: auto;
+  margin: 0;
+}

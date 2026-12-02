@@ -17,7 +17,14 @@ import {
   isTrustedOnDemandDuration,
   normalizePlaybackState
 } from "../services/playbackService";
-import { getNextEpisode, invalidateSeriesDetails, isSeries, loadSeriesArtwork, loadSeriesEpisodes } from "../services/seriesService";
+import {
+  getNextEpisode,
+  groupEpisodesBySeason,
+  invalidateSeriesDetails,
+  isSeries,
+  loadSeriesArtwork,
+  loadSeriesEpisodes
+} from "../services/seriesService";
 import { getSubtitleTrackUrl, searchSubtitles } from "../services/subtitleService";
 import {
   formatResolution,
@@ -31,6 +38,7 @@ import { useDownloadState } from "../hooks/useDesktopState";
 import { getServerAccountKey, useLibraryStore } from "../stores/libraryStore";
 import type { Episode, SubtitleResult } from "../types/catalog";
 import { formatDuration, formatRemainingTime } from "../utils/format";
+import { getPlayerShellClass, getSeekPreviewSrc, resolveViewSeason } from "../utils/playerHelpers";
 
 // Janela final do episódio em que o aviso de "Próximo episódio" aparece.
 const NEXT_EPISODE_PROMPT_SECONDS = 40;
@@ -104,6 +112,8 @@ export function PlayerPage() {
   const [playbackMode, setPlaybackMode] = useState<"native" | "fallback" | "transcoding">("native");
   const [isReleasingPrevious, setIsReleasingPrevious] = useState(Boolean(getDesktopBridge()?.media));
   const [showReleasingPrevious, setShowReleasingPrevious] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [viewSeason, setViewSeason] = useState<number | undefined>();
   const securePosterUrl = useSecureImageUrl(item?.imageUrl);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playerShellRef = useRef<HTMLElement | null>(null);
@@ -188,9 +198,20 @@ export function PlayerPage() {
     )
   );
   const nextEpisode = getNextEpisode(seriesEpisodes, selectedEpisode?.id);
-  const seasonEpisodes = selectedEpisode
-    ? seriesEpisodes.filter((episode) => episode.season === selectedEpisode.season)
-    : seriesEpisodes;
+  const seasonGroups = useMemo(() => groupEpisodesBySeason(seriesEpisodes), [seriesEpisodes]);
+  const activeViewSeason = resolveViewSeason(
+    viewSeason,
+    selectedEpisode?.season,
+    seasonGroups[0]?.season
+  );
+  const viewedEpisodes =
+    seasonGroups.find((group) => group.season === activeViewSeason)?.episodes ?? [];
+  // Miniatura da barra de progresso: so para stream remoto original, sem modo compativel nem download.
+  const seekPreviewSrc = getSeekPreviewSrc({
+    streamUrl: activeStreamUrl,
+    usesCompatibilityMode: Boolean(transcodeSession) || playbackMode === "transcoding",
+    isDownloaded: Boolean(completedDownload)
+  });
   const minimumStartupBufferSeconds = item?.type === "channel" ? 3 : 5;
   const shouldShowControls = !isPlaying || Boolean(mediaError) || areControlsVisible;
   // handleSeek e o ajuste de volume ficam depois dos returns antecipados; o hook os chama por refs.
@@ -291,6 +312,19 @@ export function PlayerPage() {
     mediaError,
     shouldAutoFocusPlayer
   ]);
+
+  // Ao trocar de episódio (inclusive "próximo"), a lista volta para a temporada que está tocando.
+  useEffect(() => {
+    setViewSeason(selectedEpisode?.season);
+  }, [selectedEpisode?.id, selectedEpisode?.season]);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(document.fullscreenElement === playerShellRef.current);
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
 
   const clearBufferRecovery = useCallback(() => {
     if (bufferRecoveryTimeoutRef.current === undefined) {
@@ -1365,10 +1399,7 @@ export function PlayerPage() {
         onMouseMove={revealControls}
         onPointerMove={revealControls}
         onTouchStart={revealControls}
-        className={[
-          "relative mb-8 aspect-video min-h-72 overflow-hidden rounded-xl border border-white/10 bg-black shadow-2xl",
-          shouldShowControls ? "" : "cursor-none"
-        ].join(" ")}
+        className={getPlayerShellClass(isFullscreen, !shouldShowControls)}
       >
         {!activeStreamUrl ? (
           <div className={["absolute inset-0 bg-gradient-to-br", content.backdropTone].join(" ")} />
@@ -1523,6 +1554,7 @@ export function PlayerPage() {
           durationSeconds={durationSeconds}
           hasNextEpisode={Boolean(nextEpisode)}
           isLive={!canSeek && content.type === "channel"}
+          previewSrc={seekPreviewSrc}
           remainingLabel={content.type === "channel" ? undefined : remainingLabel}
           captionsActive={Boolean(activeSubtitleId)}
           onNextEpisode={handleNextEpisode}
@@ -1654,9 +1686,7 @@ export function PlayerPage() {
           {content.type === "series" ? (
             <section className="mt-8">
               <div className="mb-3 flex items-center justify-between gap-4">
-                <h2 className="font-display text-2xl font-bold text-on-surface">
-                  Temporada {selectedEpisode?.season ?? 1}
-                </h2>
+                <h2 className="font-display text-2xl font-bold text-on-surface">Temporadas</h2>
                 {isLoadingEpisodes ? (
                   <span className="font-mono text-xs uppercase text-on-surface-variant">
                     Carregando...
@@ -1679,9 +1709,35 @@ export function PlayerPage() {
                   </button>
                 </div>
               ) : null}
-              {seasonEpisodes.length > 0 ? (
+              {seasonGroups.length > 0 ? (
+                <div className="mb-5 flex gap-3 overflow-x-auto pb-2">
+                  {seasonGroups.map((group) => (
+                    <button
+                      key={group.season}
+                      type="button"
+                      data-focusable="true"
+                      aria-pressed={group.season === activeViewSeason}
+                      onClick={() => setViewSeason(group.season)}
+                      className={[
+                        "focus-card shrink-0 rounded-lg border px-4 py-3 font-display text-sm font-semibold",
+                        group.season === activeViewSeason
+                          ? "border-primary-container bg-primary-container/15 text-primary shadow-glow"
+                          : "border-white/10 bg-surface-container/70 text-on-surface-variant"
+                      ].join(" ")}
+                    >
+                      Temporada {group.season}
+                      {group.season === selectedEpisode?.season ? (
+                        <span className="ml-2 font-mono text-[10px] uppercase text-primary-container">
+                          assistindo
+                        </span>
+                      ) : null}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {viewedEpisodes.length > 0 ? (
                 <div className="grid gap-3 md:grid-cols-2">
-                  {seasonEpisodes.map((episode) => (
+                  {viewedEpisodes.map((episode) => (
                     <button
                       key={episode.id}
                       type="button"

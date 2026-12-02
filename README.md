@@ -102,6 +102,17 @@ O Vite dev server inclui um plugin (`xtreamProxyPlugin`) que intercepta `/api/xt
 
 ---
 
+## Regra de testes (obrigatoria)
+
+Toda funcionalidade nova ou alterada **precisa vir acompanhada de testes automatizados** (vitest, ao lado do arquivo como `*.test.ts(x)`; fluxos de tela em `npm run test:e2e` quando fizer sentido). Isso vale para qualquer pessoa ou agente de IA que contribua com o projeto:
+
+- Nenhuma funcionalidade e considerada pronta sem testes cobrindo o comportamento principal e os casos de borda.
+- Logica de interface deve ser extraida em funcoes puras/hooks sempre que possivel, para ser testavel.
+- Correcoes de bug devem incluir um teste que falhava antes da correcao.
+- `npm run verify` precisa passar antes de qualquer push.
+
+---
+
 ## Padrão de commits
 
 Conventional Commits em inglês:
