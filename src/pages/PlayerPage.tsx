@@ -38,7 +38,7 @@ import { useDownloadState } from "../hooks/useDesktopState";
 import { getServerAccountKey, useLibraryStore } from "../stores/libraryStore";
 import type { Episode, SubtitleResult } from "../types/catalog";
 import { formatDuration, formatRemainingTime } from "../utils/format";
-import { getPlayerShellClass, getSeekPreviewSrc, resolveViewSeason } from "../utils/playerHelpers";
+import { getPlayerShellClass, resolveViewSeason } from "../utils/playerHelpers";
 
 // Janela final do episódio em que o aviso de "Próximo episódio" aparece.
 const NEXT_EPISODE_PROMPT_SECONDS = 40;
@@ -206,12 +206,6 @@ export function PlayerPage() {
   );
   const viewedEpisodes =
     seasonGroups.find((group) => group.season === activeViewSeason)?.episodes ?? [];
-  // Miniatura da barra de progresso: so para stream remoto original, sem modo compativel nem download.
-  const seekPreviewSrc = getSeekPreviewSrc({
-    streamUrl: activeStreamUrl,
-    usesCompatibilityMode: Boolean(transcodeSession) || playbackMode === "transcoding",
-    isDownloaded: Boolean(completedDownload)
-  });
   const minimumStartupBufferSeconds = item?.type === "channel" ? 3 : 5;
   const shouldShowControls = !isPlaying || Boolean(mediaError) || areControlsVisible;
   // handleSeek e o ajuste de volume ficam depois dos returns antecipados; o hook os chama por refs.
@@ -1554,7 +1548,6 @@ export function PlayerPage() {
           durationSeconds={durationSeconds}
           hasNextEpisode={Boolean(nextEpisode)}
           isLive={!canSeek && content.type === "channel"}
-          previewSrc={seekPreviewSrc}
           remainingLabel={content.type === "channel" ? undefined : remainingLabel}
           captionsActive={Boolean(activeSubtitleId)}
           onNextEpisode={handleNextEpisode}

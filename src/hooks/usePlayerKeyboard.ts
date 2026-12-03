@@ -10,7 +10,7 @@ const HOLD_STEP_INTERVAL_MS = 150;
 const HOLD_STEP_SECONDS = 10;
 const HOLD_FAST_STEP_SECONDS = 30;
 const HOLD_FAST_AFTER_MS = 2000;
-const VOLUME_STEP = 0.1;
+const VOLUME_STEP = 0.05;
 const NOTICE_DURATION_MS = 1000;
 
 export interface PlayerKeyboardNotice {
@@ -187,8 +187,8 @@ export function usePlayerKeyboard(options: PlayerKeyboardOptions): PlayerKeyboar
       if (event.key === "ArrowUp" || event.key === "ArrowDown") {
         consume(event);
         const direction = event.key === "ArrowUp" ? 1 : -1;
-        // Arredonda para evitar 0.30000000000000004.
-        const nextVolume = Math.round(clamp(current.volume + direction * VOLUME_STEP, 0, 1) * 10) / 10;
+        // Passos de 5%, arredondados para evitar 0.30000000000000004.
+        const nextVolume = Math.round(clamp(current.volume + direction * VOLUME_STEP, 0, 1) * 20) / 20;
         current.onVolumeChange(nextVolume);
         showNotice(`Volume ${Math.round(nextVolume * 100)}%`);
       }

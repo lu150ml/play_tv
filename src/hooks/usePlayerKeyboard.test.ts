@@ -166,8 +166,14 @@ describe("usePlayerKeyboard", () => {
     expect(onSeek).not.toHaveBeenCalled();
   });
 
-  it("steps the volume by 10% within 0-1", () => {
-    const high = setup(createVideo(), { volume: 0.95 });
+  it("steps the volume by 5% within 0-1", () => {
+    const mid = setup(createVideo(), { volume: 0.5 });
+    press("ArrowUp");
+    expect(mid.onVolumeChange).toHaveBeenLastCalledWith(0.55);
+    expect(mid.hook.result.current?.text).toBe("Volume 55%");
+    mid.hook.unmount();
+
+    const high = setup(createVideo(), { volume: 0.98 });
     press("ArrowUp");
     expect(high.onVolumeChange).toHaveBeenLastCalledWith(1);
     expect(high.hook.result.current?.text).toBe("Volume 100%");
@@ -175,12 +181,23 @@ describe("usePlayerKeyboard", () => {
 
     const low = setup(createVideo(), { volume: 0.3 });
     press("ArrowDown");
-    expect(low.onVolumeChange).toHaveBeenLastCalledWith(0.2);
+    expect(low.onVolumeChange).toHaveBeenLastCalledWith(0.25);
     low.hook.unmount();
+
+    const almostMuted = setup(createVideo(), { volume: 0.05 });
+    press("ArrowDown");
+    expect(almostMuted.onVolumeChange).toHaveBeenLastCalledWith(0);
+    almostMuted.hook.unmount();
 
     const muted = setup(createVideo(), { volume: 0 });
     press("ArrowDown");
     expect(muted.onVolumeChange).toHaveBeenLastCalledWith(0);
+  });
+
+  it("keeps the volume on exact 5% steps without float noise", () => {
+    const { onVolumeChange } = setup(createVideo(), { volume: 0.15 });
+    press("ArrowUp");
+    expect(onVolumeChange).toHaveBeenLastCalledWith(0.2);
   });
 
   it("toggles play once with space, even with a button focused", () => {

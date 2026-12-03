@@ -9,11 +9,7 @@ import {
   VolumeX
 } from "lucide-react";
 
-import { useState } from "react";
-
 import { formatPlaybackTime } from "../utils/format";
-import { getSeekHover, type SeekHover } from "../utils/playerHelpers";
-import { SeekPreview, SeekTimePill } from "./SeekPreview";
 
 interface PlayerControlsProps {
   isPlaying: boolean;
@@ -24,8 +20,6 @@ interface PlayerControlsProps {
   hasNextEpisode?: boolean;
   remainingLabel?: string;
   captionsActive?: boolean;
-  /** URL usada para a miniatura ao passar o mouse na barra (somente VOD sem HLS, fora do modo compativel). */
-  previewSrc?: string;
   onTogglePlay: () => void;
   onNextEpisode?: () => void;
   onSeek: (positionSeconds: number) => void;
@@ -46,7 +40,6 @@ export function PlayerControls({
   hasNextEpisode = false,
   remainingLabel,
   captionsActive = false,
-  previewSrc,
   onTogglePlay,
   onNextEpisode,
   onSeek,
@@ -57,15 +50,6 @@ export function PlayerControls({
   onVolumeChange,
   onToggleMute
 }: PlayerControlsProps) {
-  const [hover, setHover] = useState<SeekHover | undefined>();
-  const canPreview = !isLive && durationSeconds > 0;
-
-  function handleSeekBarPointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (!canPreview) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    setHover(getSeekHover(event.clientX, rect.left, rect.width, durationSeconds));
-  }
-
   return (
     <div
       data-testid="player-controls"
@@ -78,33 +62,17 @@ export function PlayerControls({
         <span className="w-12 text-right font-mono text-xs text-on-surface-variant">
           {formatPlaybackTime(positionSeconds)}
         </span>
-        <div
-          className="relative flex-1"
-          onPointerMove={handleSeekBarPointerMove}
-          onPointerLeave={() => setHover(undefined)}
-        >
-          {hover && canPreview ? (
-            <div
-              data-testid="seek-hover-preview"
-              className="pointer-events-none absolute bottom-full z-10 mb-3 flex -translate-x-1/2 flex-col items-center"
-              style={{ left: `${hover.ratio * 100}%` }}
-            >
-              {previewSrc ? <SeekPreview src={previewSrc} time={hover.time} /> : null}
-              <SeekTimePill seconds={hover.time} />
-            </div>
-          ) : null}
-          <input
-            data-focusable="true"
-            aria-label="Seek"
-            type="range"
-            min={0}
-            max={Math.max(durationSeconds, 1)}
-            value={isLive ? 1 : positionSeconds}
-            disabled={isLive}
-            onChange={(event) => onSeek(Number(event.target.value))}
-            className="h-1 w-full accent-primary-container disabled:opacity-60"
-          />
-        </div>
+        <input
+          data-focusable="true"
+          aria-label="Seek"
+          type="range"
+          min={0}
+          max={Math.max(durationSeconds, 1)}
+          value={isLive ? 1 : positionSeconds}
+          disabled={isLive}
+          onChange={(event) => onSeek(Number(event.target.value))}
+          className="h-1 flex-1 accent-primary-container disabled:opacity-60"
+        />
         <span className="w-12 font-mono text-xs text-on-surface-variant">
           {isLive ? "LIVE" : formatPlaybackTime(durationSeconds)}
         </span>
